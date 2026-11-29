@@ -70,7 +70,19 @@ if(e2)throw e2;
 
 const rows=profiles||[];
 const prog=progress||[];
-$("summary").innerHTML="<h2>"+rows.length+" participant(s) inscrit(s)</h2>";
+const totalRenfo = prog
+.filter(x => x.calendar_type === "renfo")
+.reduce((sum, x) => sum + (x.completed_days || []).length, 0);
+
+const totalTabata = prog
+.filter(x => x.calendar_type === "tabata")
+.reduce((sum, x) => sum + (x.completed_days || []).length, 0);
+
+$("summary").innerHTML =
+"<h2>" + rows.length + " participant(s) inscrit(s)</h2>" +
+"<h3>💪 RENFO : " + totalRenfo + " défis réalisés</h3>" +
+"<h3>🔥 TABATA : " + totalTabata + " défis réalisés</h3>" +
+"<h3>🏆 TOTAL : " + (totalRenfo + totalTabata) + " défis réalisés</h3>";
 
 $("participants").innerHTML="";
 rows.forEach(p=>{
