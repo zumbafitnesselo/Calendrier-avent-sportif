@@ -1,0 +1,138 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Administration – Calendrier sportif</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<style>
+body{font-family:Arial,sans-serif;background:#151515;color:#fff;margin:0;padding:24px}
+main{max-width:950px;margin:auto}
+h1{color:#f2c56b}
+button{background:#d9a441;color:#171717;border:0;padding:12px 18px;border-radius:8px;cursor:pointer;font-weight:bold}
+input{padding:12px;margin:6px 0;width:95%;max-width:350px;border-radius:6px;border:1px solid #aaa}
+.card{background:#252525;padding:16px;margin:12px 0;border-radius:10px}
+.small{color:#bbb;font-size:14px}
+.error{color:#ff8585}
+table{width:100%;border-collapse:collapse;margin-top:12px}
+td,th{padding:10px;border-bottom:1px solid #555;text-align:left}
+</style>
+</head>
+<body>
+<main>
+<h1>🎄 Espace administrateur</h1>
+<p>Suivi des participants – Calendrier sportif</p>
+
+<section id="login" class="card">
+<h2>Connexion</h2>
+<input id="email" type="email" placeholder="Adresse e-mail"><br>
+<input id="password" type="password" placeholder="Mot de passe"><br>
+<button id="connect">Se connecter</button>
+<p id="login-error" class="error"></p>
+</section>
+
+<section id="dashboard" hidden>
+<p id="welcome"></p>
+<button id="refresh">Actualiser</button>
+<button id="logout">Déconnexion</button>
+<div id="summary" class="card"></div>
+<div id="participants"></div>
+</section>
+</main>
+
+<script>
+(async()=>{
+const $=id=>document.getElementById(id);
+if(!window.supabase?.createClient||!window.SUPABASE_URL||!window.SUPABASE_ANON_KEY){
+$("login-error").textContent="Configuration Supabase introuvable.";
+return;
+}
+const db=window.supabase.createClient(window.SUPABASE_URL,window.SUPABASE_ANON_KEY);
+
+async function showDashboard(user){
+const {data:profile,error}=await db.from("profiles")
+.select("id,display_name,is_admin").eq("id",user.id).maybeSingle();
+if(error)throw error;
+if(!profile?.is_admin)throw new Error("Accès réservé à l'administratrice.");
+
+$("login").hidden=true;
+$("dashboard").hidden=false;
+$("welcome").textContent="Bienvenue "+(profile.display_name||user.email)+" !";
+
+const [{data:profiles,error:e1},{data:progress,error:e2}]=await Promise.all([
+db.from("profiles").select("id,display_name,created_at").order("created_at",{ascending:false}),
+db.from("progress").select("user_id,calendar_type,completed_days")
+]);
+if(e1)throw e1;
+if(e2)throw e2;
+
+const rows=profiles||[];
+const prog=progress||[];
+$("summary").innerHTML="<h2>"+rows.length+" participant(s) inscrit(s)</h2>";
+
+$("participants").innerHTML="";
+rows.forEach(p=>{
+const entries=prog.filter(x=>x.user_id===p.id);
+const renfo=entries.find(x=>x.calendar_type==="renfo")?.completed_days||[];
+const tabata=entries.find(x=>x.calendar_type==="tabata")?.completed_days||[];
+const card=document.createElement("div");
+card.className="card";
+const name=document.createElement("h2");
+name.textContent=p.display_name||"Participant";
+const date=document.createElement("p");
+date.className="small";
+date.textContent="Inscription : "+(p.created_at?new Date(p.created_at).toLocaleDateString("fr-FR"):"—");
+const stats=document.createElement("table");
+stats.innerHTML="<tr><th>Calendrier</th><th>Défis réalisés</th><th>Progression</th></tr>";
+[["RENFO",renfo],["TABATA",tabata]].forEach(([label,days])=>{
+const tr=document.createElement("tr");
+const a=document.createElement("td");
+const b=document.createElement("td");
+const c=document.createElement("td");
+a.textContent=label;
+b.textContent=days.length+" / 25";
+c.textContent=Math.round(days.length/25*100)+" %";
+tr.append(a,b,c);
+stats.appendChild(tr);
+});
+card.append(name,date,stats);
+$("participants").appendChild(card);
+});
+}
+
+async function connect(){
+$("login-error").textContent="";
+try{
+const {data,error}=await db.auth.signInWithPassword({
+email:$("email").value.trim(),
+password:$("password").value
+});
+if(error)throw error;
+await showDashboard(data.user);
+}catch(e){
+$("login-error").textContent=e.message;
+}
+}
+$("connect").onclick=connect;
+$("refresh").onclick=async()=>{
+try{
+const {data:{user}}=await db.auth.getUser();
+if(user)await showDashboard(user);
+}catch(e){$("participants").textContent=e.message;}
+};
+$("logout").onclick=async()=>{
+await db.auth.signOut();
+$("dashboard").hidden=true;
+$("login").hidden=false;
+};
+const {data:{session}}=await db.auth.getSession();
+if(session){
+try{await showDashboard(session.user);}
+catch(e){$("login-error").textContent=e.message;$("login").hidden=false;}
+}
+})();
+</script>
+</body>
+</html>
