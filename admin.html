@@ -115,10 +115,14 @@ c.textContent=Math.round(days.length/25*100)+" %";
 tr.append(a,b,c);
 stats.appendChild(tr);
 });
+const details=document.createElement("p");
+details.className="small";
+details.textContent="RENFO : "+(renfo.length?renfo.join(", "):"aucune")+
+" | TABATA : "+(tabata.length?tabata.join(", "):"aucune");
 const email=document.createElement("p");
 email.className="small";
 email.textContent=emailById.get(p.id)||"E-mail non disponible";
-card.append(name,email,date,stats);
+card.append(name,details,email,date,stats);
 $("participants").appendChild(card);
 });
 }
