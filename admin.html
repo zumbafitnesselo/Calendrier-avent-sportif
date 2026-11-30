@@ -123,6 +123,31 @@ const email=document.createElement("p");
 email.className="small";
 email.textContent=emailById.get(p.id)||"E-mail non disponible";
 card.append(name,details,email,date,stats);
+const actions=document.createElement("div");
+
+const resetBtn=document.createElement("button");
+resetBtn.textContent="Remise à zéro";
+resetBtn.onclick=async()=>{
+  if(!confirm("Effacer les progressions RENFO et TABATA de ce participant ?"))return;
+  const {error}=await db.rpc("admin_reset_progress",{target_user_id:p.id});
+  if(error){alert(error.message);return;}
+  alert("Progressions remises à zéro !");
+  location.reload();
+};
+
+const deleteBtn=document.createElement("button");
+deleteBtn.textContent="Supprimer le participant";
+deleteBtn.disabled=p.id===user.id;
+deleteBtn.onclick=async()=>{
+  if(!confirm("Supprimer définitivement ce participant et ses données ?"))return;
+  const {error}=await db.rpc("admin_delete_user",{target_user_id:p.id});
+  if(error){alert(error.message);return;}
+  alert("Participant supprimé.");
+  location.reload();
+};
+
+actions.append(resetBtn,deleteBtn);
+card.append(actions);  
 $("participants").appendChild(card);
 });
 }
